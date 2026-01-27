@@ -1,0 +1,21 @@
+# API files
+API.ipynb
+
+# API keys
+*.env
+*.key
+api_key.txt
+config.local.*
+
+# Word documents
+*.docx
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Jupyter
+.ipynb_checkpoints/
