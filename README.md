@@ -51,3 +51,74 @@ Netvoria trend, ale môžu ovplyvniť regresný odhad.
 7. Interpretácia výsledkov (Feature importance,Partial Dependence Plot)
 8. Záver a odporúčania (zhrnutie zistení, návrhy na zlepšenie modelu, možné aplikácie v praxi)
 
+
+Popis Atributov:
+
+Total_Generation_MW - Celková skutočná výroba elektrickej energie v megawattoch (MW) v danom časovom okamihu. Agreguje všetky konvenčné aj obnoviteľné zdroje v systéme.
+
+Actual_load_MW - Skutočná spotreba (zaťaženie) elektrickej energie v celej nemeckej sústave v MW.
+
+Total_Import_MW - Sumárny import elektrickej energie do Nemecka v MW z prepojených okolitých krajín (DK, NL, PL, AT, CH, CZ, FR, BE, NO, SE).
+
+Total_Export_MW - Sumárny export elektrickej energie z Nemecka v MW do prepojených okolitých krajín.
+
+Net_Position_MW - Čistá výkonová pozícia (súčet exportu mínus súčet importu) v MW. Kladná hodnota (+) znamená, že Nemecko je čistým exportérom energie. Záporná hodnota (-) indikuje, že Nemecko energiu importuje na pokrytie svojho deficitu.
+
+🎯 Cieľová premenná (Target)
+Imbalance - Systémová odchýlka (nerovnováha) v MW, vypočítaná na základe fundamentálnej rovnice: (Generácia + Import) - (Spotreba + Export). Predstavuje rozdiel medzi fyzickým prítokom a odtokom energie v sieti. Kladná hodnota znamená prebytok výkonu v sieti (dlhý systém), záporná hodnota znamená nedostatok výkonu (krátky systém). Toto je hlavná premenná, ktorú sa model snaží predikovať.
+
+
+Total_RES_Generation_MW - Celková skutočná výroba z obnoviteľných zdrojov energie v MW. Zahŕňa veternú, slnečnú, geotermálnu energiu, biomasu a prietočné vodné elektrárne.
+
+Actual_Solar_MW - Skutočná výroba elektrickej energie zo solárnych (fotovoltických) elektrární v MW.
+
+Actual_Wind_MW - Celková skutočná výroba z veterných elektrární v MW (agregácia pevninských 'Onshore' a morských 'Offshore' parkov).
+
+
+Forecasted_Load_MW - Plánovaná (predikovaná) spotreba elektrickej energie pre danú hodinu, stanovená deň vopred prevádzkovateľom sústavy (TSO).
+
+Forecast_Solar_MW - Predikovaná výroba zo solárnych elektrární v MW stanovená deň vopred (Day-Ahead).
+
+Forecast_Wind_MW - Predikovaná výroba z veterných elektrární v MW (Onshore + Offshore) stanovená deň vopred (Day-Ahead).
+
+
+# Feauture enginering
+
+Systémové indikátory a dynamika (Na základe predikcií)
+Tieto metriky popisujú očakávaný stav siete a jej fyzikálnu zraniteľnosť.
+
+Forecast_Total_RES_MW - Sumárna predikovaná výroba z nestabilných obnoviteľných zdrojov (Slnko + Vietor) v MW.
+
+Expected_RES_Penetration - Očakávaná penetrácia OZE, vypočítaná ako podiel Forecast_Total_RES_MW voči Forecasted_Load_MW. Tento bezrozmerný parameter slúži pre model ako kľúčový indikátor (proxy) zotrvačnosti siete (System Inertia). Vysoká penetrácia znamená nízku zotrvačnosť a vyššiu náchylnosť siete na extrémne odchýlky.
+
+Forecast_Residual_Load_MW - Očakávané zvyškové zaťaženie (Forecasted_Load_MW mínus Forecast_Total_RES_MW). Predstavuje objem výkonu, ktorý musia dodať konvenčné, dispečersky riaditeľné elektrárne (plyn, uhlie, jadro).
+
+Forecast_Residual_Load_Ramp - Medzihodinová zmena (rampa) očakávaného zvyškového zaťaženia. Zachytáva rýchlosť, akou musia konvenčné zdroje nabiehať alebo odstavovať svoj výkon (indikátor tzv. Duck Curve efektu).
+
+
+
+Autoregresné premenné a "Pamäť" systému (Lags & Rolling Windows)
+Stav elektrizačnej sústavy má silnú zotrvačnosť. Tieto premenné hovoria modelu, čo sa v sieti dialo v predchádzajúcich hodinách.
+
+Imbalance_lag_1h, Imbalance_lag_2h - Skutočná systémová odchýlka posunutá o 1 a 2 hodiny do minulosti. Slúži na zachytenie aktuálneho "stresu" v sieti (ak bol systém v deficite pred hodinou, pravdepodobne sa to nevyriešilo okamžite).
+
+Imbalance_lag_24h - Systémová odchýlka posunutá o 24 hodín (rovnaký čas včera). Zachytáva denné vzorce správania trhu.
+
+Net_Forecast_Error_lag_1h, Net_Forecast_Error_lag_2h - Čistá chyba predikcie v predchádzajúcich hodinách (Chyba predikcie spotreby mínus Chyba predikcie OZE). Modelu to hovorí, či sa meteorologické modely v danej chvíli mýlia a akým smerom.
+
+Imbalance_rolling_mean_3h - Kĺzavý priemer odchýlky za posledné 3 hodiny. Vyhladzuje krátkodobý šum a ukazuje jasný trend.
+
+Imbalance_rolling_std_3h - Smerodajná odchýlka (volatilita) systému za posledné 3 hodiny. Kritický indikátor nervozity siete: ak odchýlka prudko oscilovala, regulačné rezervy TSO môžu byť vyčerpané.
+
+
+
+
+
+Časové a cyklické premenné (Temporal Features)
+Zabezpečujú, aby algoritmus chápal prirodzenú sezónnosť ľudského správania a počasia.
+
+DayOfWeek - Deň v týždni (0 = Pondelok, 6 = Nedeľa). Umožňuje odlíšiť pracovné dni od víkendov, kedy priemysel mení svoje odberové diagramy.
+
+Hour_sin, Hour_cos - Goniometrická (kruhová) transformácia hodiny v dni. Vďaka tomuto prepočtu model matematicky chápe, že hodina 23:00 a 00:00 sú priamo susediace časy.
+
+Month_sin, Month_cos - Goniometrická transformácia mesiaca v roku. Modelu pomáha zachytiť striedanie ročných období (leto vs. zima), čo priamo ovplyvňuje výkon solárnych a veterných elektrární.
